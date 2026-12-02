@@ -1,0 +1,1871 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Kainite + Epsomite → Schoenite Batch Planner</title>
+  <style>
+    /* ── Design tokens ───────────────────────────────────────── */
+    :root {
+      --bg: #eef2f3;
+      --surface: #ffffff;
+      --surface2: #f4f7f8;
+      --ink: #0d1f26;
+      --ink2: #334e5c;
+      --mute: #6b8290;
+      --line: #d0dde1;
+      --accent: #1b6b73;
+      --accent2: #0f4a51;
+      --k: #c0516a;
+      --e: #3b7bbf;
+      --c: #c98e20;
+      --w: #4f9ea3;
+      --ok: #1a7a4e;
+      --ok-bg: #e3f7ee;
+      --bad: #b3261e;
+      --bad-bg: #fce8e6;
+      --warn: #7a4f00;
+      --warn-bg: #fff3df;
+      --input-bg: #fffde7;
+      --input-border: #d8cb84;
+      --input-hover: #c4b568;
+      --shadow: 0 1px 4px rgba(0, 0, 0, .07), 0 6px 20px rgba(0, 0, 0, .06);
+      --shadow-s: 0 1px 2px rgba(0, 0, 0, .06);
+      --r: 12px;
+      --r-s: 8px;
+      color-scheme: light;
+    }
+
+    /* ── Base ────────────────────────────────────────────────── */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    html {
+      scroll-padding-top: 20px
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font: 15px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      padding-top: env(safe-area-inset-top, 0);
+      padding-bottom: env(safe-area-inset-bottom, 0)
+    }
+
+    /* ── Layout ──────────────────────────────────────────────── */
+    .app {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 22px 16px 60px
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 22px
+    }
+
+    .branding h1 {
+      font: 700 21px/1.2 Georgia, "Times New Roman", serif
+    }
+
+    .branding p {
+      color: var(--mute);
+      font-size: 13px;
+      margin-top: 3px
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+      gap: 18px;
+      align-items: start
+    }
+
+    @media(max-width:820px) {
+      .grid {
+        grid-template-columns: 1fr
+      }
+    }
+
+    /* ── Cards ───────────────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--r);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 14px
+    }
+
+    .card-title {
+      font: 600 12px/1 Georgia, serif;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 7px
+    }
+
+    .card-title svg {
+      flex-shrink: 0
+    }
+
+    /* ── Batch weight ────────────────────────────────────────── */
+    .batch-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 100px;
+      gap: 8px;
+      margin-bottom: 14px
+    }
+
+    .batch-row input {
+      font: 700 28px/1.1 system-ui;
+      color: var(--ink);
+      padding: 9px 12px;
+      text-align: right;
+      background: var(--input-bg);
+      border: 1.5px solid var(--input-border);
+      border-radius: var(--r-s);
+      transition: border-color .15s, box-shadow .15s, background .15s;
+    }
+
+    .batch-row input:focus {
+      outline: none;
+      background: #ffffff;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+    }
+
+    /* ── Form controls (User Inputs highlighted in light yellow) ── */
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--mute);
+      margin-bottom: 3px;
+      letter-spacing: .01em
+    }
+
+    input[type=number],
+    input[type=text],
+    select {
+      width: 100%;
+      min-width: 0;
+      font: inherit;
+      color: var(--ink);
+      background: var(--input-bg);
+      border: 1.5px solid var(--input-border);
+      border-radius: var(--r-s);
+      padding: 7px 9px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      transition: border-color .15s, box-shadow .15s, background .15s;
+    }
+
+    input[type=number] {
+      -moz-appearance: textfield;
+      appearance: textfield
+    }
+
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0
+    }
+
+    input[type=number]:hover,
+    input[type=text]:hover,
+    select:hover {
+      border-color: var(--input-hover);
+    }
+
+    input[type=number]:focus,
+    input[type=text]:focus,
+    select:focus {
+      outline: none;
+      background: #ffffff;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+    }
+
+    /* Readonly inputs and disabled states (Not user inputs) */
+    input[readonly],
+    input:disabled {
+      background: var(--surface2) !important;
+      border: 1px solid var(--line) !important;
+      color: var(--mute) !important;
+      cursor: not-allowed;
+      font-weight: 500;
+    }
+
+    /* Moisture in lab table is auto-balanced (not editable yellow) */
+    .lab-table input[data-k$=".moist"] {
+      background: var(--surface2) !important;
+      border: 1px solid var(--line) !important;
+      color: var(--ink) !important;
+    }
+
+    .lab-table input[data-k$=".moist"]:focus {
+      background: #ffffff !important;
+      border-color: var(--accent) !important;
+    }
+
+    /* ── Input vs Output Separation Elements ──────────────────── */
+    .legend-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--mute);
+      flex-wrap: wrap;
+    }
+
+    .legend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      font-size: 11.5px;
+    }
+
+    .pill-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .in-dot {
+      background: var(--input-bg);
+      border: 1.5px solid var(--input-border);
+    }
+
+    .out-dot {
+      background: color-mix(in srgb, var(--accent) 18%, #fff);
+      border: 1.5px solid var(--accent);
+    }
+
+    .section-header {
+      font: 700 11.5px/1 Georgia, serif;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      padding: 8px 12px;
+      border-radius: var(--r-s);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .in-hdr {
+      background: #fff9db;
+      border: 1px solid #e8db9b;
+      color: #795548;
+    }
+
+    .out-hdr {
+      background: color-mix(in srgb, var(--accent) 12%, #fff);
+      border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+      color: var(--accent2);
+    }
+
+    .sec-badge {
+      font-size: 10px;
+      font-family: system-ui, sans-serif;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 10px;
+      background: #f0de7e;
+      color: #5c4308;
+      letter-spacing: .03em;
+    }
+
+    .sec-badge.out {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .card-badge {
+      font-size: 9.5px;
+      font-weight: 700;
+      font-family: system-ui, sans-serif;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-left: auto;
+      letter-spacing: .04em;
+    }
+
+    .card-badge.in-badge {
+      background: #fff59d;
+      color: #6d4c06;
+      border: 1px solid #dfd284;
+    }
+
+    .card-badge.out-badge {
+      background: color-mix(in srgb, var(--accent) 15%, #fff);
+      color: var(--accent2);
+      border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+    }
+
+    /* ── Parameter grids ─────────────────────────────────────── */
+    .params-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px
+    }
+
+    .params-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px
+    }
+
+    .params-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px
+    }
+
+    .param-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px
+    }
+
+    /* ── Ratio row: ratio + derived moisture display ─────────── */
+    .ratio-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 10px
+    }
+
+    .derived-display {
+      background: color-mix(in srgb, var(--accent) 8%, var(--surface2));
+      border: 1px solid var(--line);
+      border-radius: var(--r-s);
+      padding: 7px 10px
+    }
+
+    .derived-display .dd-label {
+      font-size: 11px;
+      color: var(--mute);
+      margin-bottom: 2px
+    }
+
+    .derived-display .dd-val {
+      font: 600 15px/1 system-ui;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums
+    }
+
+    /* ── TS / moisture row ───────────────────────────────────── */
+    .ts-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      align-items: end
+    }
+
+    /* ── Lab analysis table ──────────────────────────────────── */
+    .lab-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+      font-size: 14px
+    }
+
+    .lab-table th {
+      padding: 5px 6px;
+      text-align: right;
+      border-bottom: 2px solid var(--line);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--mute)
+    }
+
+    .lab-table th:first-child {
+      text-align: left;
+      width: auto
+    }
+
+    .lab-table th.kh,
+    .lab-table th.eh {
+      width: 112px
+    }
+
+    .lab-table th.kh {
+      color: var(--k)
+    }
+
+    .lab-table th.eh {
+      color: var(--e)
+    }
+
+    .lab-table td {
+      padding: 4px 3px;
+      border-bottom: 1px solid var(--line);
+      text-align: right
+    }
+
+    .lab-table td:first-child {
+      text-align: left;
+      color: var(--ink2);
+      font-size: 13px;
+      padding-left: 2px
+    }
+
+    .lab-table td input {
+      width: 100%;
+      padding: 5px 7px;
+      text-align: right;
+      font-size: 14px
+    }
+
+    .lab-table .ro td {
+      color: var(--mute);
+      font-size: 13px
+    }
+
+    .lab-table .ro-total td {
+      font-weight: 600;
+      border-top: 2px solid var(--line);
+      border-bottom: none
+    }
+
+    .lab-table tr:last-child td {
+      border-bottom: none
+    }
+
+    .basis-note {
+      font-size: 11px;
+      color: var(--mute);
+      margin-top: 7px;
+      line-height: 1.5
+    }
+
+    .basis-note span {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      margin-right: 4px;
+      vertical-align: middle
+    }
+
+    /* ── Advanced section ────────────────────────────────────── */
+    details.adv {
+      margin-top: 10px
+    }
+
+    details.adv summary {
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--mute);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 5px
+    }
+
+    details.adv summary::before {
+      content: "▶";
+      font-size: 9px;
+      transition: transform .2s
+    }
+
+    details.adv[open] summary::before {
+      transform: rotate(90deg)
+    }
+
+    details.adv .adv-body {
+      margin-top: 10px;
+      padding: 10px;
+      background: var(--surface2);
+      border-radius: var(--r-s);
+      border: 1px solid var(--line)
+    }
+
+    /* ── Output area ─────────────────────────────────────────── */
+    #out .card {
+      animation: fadeIn .2s ease
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: .4;
+        transform: translateY(3px)
+      }
+
+      to {
+        opacity: 1;
+        transform: none
+      }
+    }
+
+    /* ── Composition bar ─────────────────────────────────────── */
+    .comp-bar {
+      display: flex;
+      height: 34px;
+      border-radius: var(--r-s);
+      overflow: hidden;
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow-s);
+      margin: 4px 0 10px
+    }
+
+    .comp-bar div {
+      min-width: 2px;
+      transition: flex .4s ease
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 14px;
+      font-size: 13px;
+      color: var(--ink2);
+      margin-bottom: 14px
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      flex-shrink: 0
+    }
+
+    /* ── KPI chips ───────────────────────────────────────────── */
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 0 0 14px
+    }
+
+    .kpi {
+      background: var(--surface2);
+      border: 1px solid var(--line);
+      border-radius: var(--r-s);
+      padding: 10px 12px
+    }
+
+    .kpi-val {
+      font: 700 20px/1.1 system-ui;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink)
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      color: var(--mute);
+      margin-top: 2px
+    }
+
+    /* ── Gauge ────────────────────────────────────────────────── */
+    .gauge-wrap {
+      margin: 4px 0 2px
+    }
+
+    .gauge-track {
+      height: 8px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+      position: relative;
+      overflow: hidden
+    }
+
+    .gauge-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width .4s ease, background .3s;
+      min-width: 2px
+    }
+
+    .gauge-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--mute);
+      margin-top: 2px
+    }
+
+    /* ── Status pill ─────────────────────────────────────────── */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 9px;
+      letter-spacing: .02em
+    }
+
+    .pill.ok {
+      background: var(--ok-bg);
+      color: var(--ok)
+    }
+
+    .pill.bad {
+      background: var(--bad-bg);
+      color: var(--bad)
+    }
+
+    .pill.ok::before {
+      content: "✓"
+    }
+
+    .pill.bad::before {
+      content: "✕"
+    }
+
+    /* ── Output table ────────────────────────────────────────── */
+    .out-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums
+    }
+
+    .out-table td {
+      padding: 7px 4px;
+      border-bottom: 1px solid var(--line);
+      font-size: 14px;
+      vertical-align: middle
+    }
+
+    .out-table td:first-child {
+      color: var(--ink2);
+      font-size: 13px;
+      padding-right: 12px;
+      width: 58%
+    }
+
+    .out-table td:last-child {
+      font-weight: 600;
+      text-align: right
+    }
+
+    .out-table tr:last-child td {
+      border-bottom: none
+    }
+
+    .out-table tr.sh td {
+      font: 600 11px/1 Georgia, serif;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      color: var(--accent);
+      padding-top: 14px;
+      padding-bottom: 5px;
+      border-bottom: 2px solid var(--line)
+    }
+
+    .out-table tr.hl td {
+      background: color-mix(in srgb, var(--accent) 6%, var(--surface2))
+    }
+
+    .u {
+      font-weight: 400;
+      color: var(--mute);
+      font-size: 12px
+    }
+
+    /* ── Check row (gauge inline) ─────────────────────────────── */
+    .chk-row {
+      display: flex;
+      align-items: center;
+      gap: 10px
+    }
+
+    .chk-gauge {
+      flex: 1
+    }
+
+    /* ── Salt details ────────────────────────────────────────── */
+    details.salts {
+      margin-top: 14px
+    }
+
+    details.salts summary {
+      cursor: pointer;
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 13px;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 5px
+    }
+
+    details.salts summary::before {
+      content: "▶";
+      font-size: 9px;
+      transition: transform .2s
+    }
+
+    details.salts[open] summary::before {
+      transform: rotate(90deg)
+    }
+
+    .salt-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+      margin-top: 10px;
+      font-size: 13px
+    }
+
+    .salt-tbl th {
+      padding: 5px 6px;
+      text-align: right;
+      border-bottom: 1px solid var(--line);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--mute)
+    }
+
+    .salt-tbl th:first-child {
+      text-align: left
+    }
+
+    .salt-tbl td {
+      padding: 5px 6px;
+      text-align: right;
+      border-bottom: 1px solid var(--line)
+    }
+
+    .salt-tbl td:first-child {
+      text-align: left;
+      color: var(--ink2)
+    }
+
+    .salt-tbl tr:last-child td {
+      border-bottom: none;
+      font-weight: 600
+    }
+
+    /* ── Alerts ──────────────────────────────────────────────── */
+    .alert {
+      border-radius: var(--r-s);
+      padding: 8px 12px;
+      font-size: 13px;
+      margin-bottom: 9px;
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      line-height: 1.4
+    }
+
+    .alert-warn {
+      background: var(--warn-bg);
+      color: var(--warn)
+    }
+
+    .alert-err {
+      background: var(--bad-bg);
+      color: var(--bad);
+      border: 1px solid var(--bad)
+    }
+
+    .alert-icon {
+      flex-shrink: 0;
+      font-size: 14px
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--line);
+      margin: 12px 0
+    }
+
+    /* ── Print button ───────────────────────────────────────── */
+    .print-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--r-s);
+      padding: 7px 16px;
+      font: 600 13px/1 system-ui, sans-serif;
+      cursor: pointer;
+      transition: background .15s;
+      white-space: nowrap
+    }
+
+    .print-btn:hover {
+      background: var(--accent2)
+    }
+
+    .print-btn svg {
+      flex-shrink: 0
+    }
+
+    /* ── Print header (hidden on screen) ────────────────────── */
+    .print-header {
+      display: none
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       PRINT STYLES (Single-Page A4 Sheet)
+    ═══════════════════════════════════════════════════════════ */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 8mm 8mm 8mm 8mm;
+      }
+
+      * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      body {
+        background: #fff;
+        font-size: 10px;
+        line-height: 1.35;
+        color: #000;
+      }
+
+      /* ── Hide screen-only & requested elements ── */
+      .print-btn,
+      .top-bar,
+      .print-hide,
+      .comp-bar,
+      .legend,
+      .kpis,
+      .qc-table,
+      details.adv,
+      .gauge-wrap,
+      .pill,
+      .legend-bar,
+      .section-header,
+      .card-badge {
+        display: none !important;
+      }
+
+      /* ── Clean Print Header ── */
+      .print-header {
+        display: flex !important;
+        justify-content: space-between;
+        align-items: baseline;
+        border-bottom: 2px solid #222;
+        padding-bottom: 4px;
+        margin-bottom: 6px;
+      }
+
+      .print-header h2 {
+        font: 700 15px/1.2 Georgia, serif;
+        margin: 0;
+        color: #111;
+      }
+
+      .print-header .ph-meta {
+        font-size: 9px;
+        color: #555;
+      }
+
+      .app {
+        max-width: 100%;
+        padding: 0;
+      }
+
+      /* ── Layout: Parameters on top, Output below ── */
+      .grid {
+        display: flex !important;
+        flex-direction: column !important;
+        gap: 6px !important;
+      }
+
+      /* ── Parameters row: 3 cards side by side ── */
+      .grid>section:first-child {
+        display: grid !important;
+        grid-template-columns: 1fr 1.35fr 1fr !important;
+        gap: 6px !important;
+        align-items: stretch !important;
+      }
+
+      .grid>section:first-child .card {
+        margin-bottom: 0 !important;
+        height: 100% !important;
+      }
+
+      /* ── Compact Cards ── */
+      .card {
+        box-shadow: none !important;
+        border: 1px solid #999 !important;
+        border-radius: 4px !important;
+        padding: 5px 7px !important;
+        margin-bottom: 5px !important;
+        break-inside: avoid;
+      }
+
+      .card-title {
+        font-size: 9px !important;
+        margin-bottom: 4px !important;
+        color: #222 !important;
+      }
+
+      .card-title svg {
+        display: none !important;
+      }
+
+      /* ── Inputs as clean text ── */
+      input[type=number],
+      input[type=text],
+      select {
+        border: none !important;
+        background: none !important;
+        box-shadow: none !important;
+        padding: 1px 0 !important;
+        font-size: 10px !important;
+        font-weight: 600 !important;
+        color: #000 !important;
+        -webkit-appearance: none;
+        -moz-appearance: textfield;
+      }
+
+      .batch-row {
+        margin-bottom: 4px !important;
+      }
+
+      .batch-row input {
+        font-size: 13px !important;
+        padding: 1px 0 !important;
+      }
+
+      label {
+        font-size: 8.5px !important;
+        margin-bottom: 1px !important;
+        color: #444 !important;
+      }
+
+      .params-3,
+      .params-2,
+      .ts-row,
+      .ratio-row,
+      .param-row {
+        gap: 4px !important;
+      }
+
+      .params-3 {
+        grid-template-columns: repeat(3, 1fr) !important;
+      }
+
+      .derived-display {
+        padding: 2px 4px !important;
+        border: 1px solid #ccc !important;
+      }
+
+      .derived-display .dd-label {
+        font-size: 8px !important;
+      }
+
+      .derived-display .dd-val {
+        font-size: 10px !important;
+      }
+
+      /* ── Lab Table ── */
+      .lab-table {
+        font-size: 9px !important;
+      }
+
+      .lab-table th {
+        font-size: 8.5px !important;
+        padding: 1px 2px !important;
+      }
+
+      .lab-table td {
+        padding: 1px 2px !important;
+      }
+
+      .lab-table td input {
+        font-size: 9px !important;
+        padding: 0 !important;
+      }
+
+      /* ── Output Section (Full width below parameters) ── */
+      #out .card {
+        padding: 6px 8px !important;
+        margin-bottom: 0 !important;
+        animation: none !important;
+      }
+
+      .out-table td {
+        padding: 1.5px 3px !important;
+        font-size: 9.5px !important;
+      }
+
+      .out-table td:first-child {
+        font-size: 9.5px !important;
+      }
+
+      .out-table tr.sh td {
+        font-size: 8.5px !important;
+        padding-top: 5px !important;
+        padding-bottom: 2px !important;
+      }
+
+      .u {
+        font-size: 8.5px !important;
+      }
+
+      .salt-tbl {
+        font-size: 9px !important;
+        margin-top: 3px !important;
+      }
+
+      .salt-tbl th {
+        font-size: 8.5px !important;
+        padding: 1px 4px !important;
+      }
+
+      .salt-tbl td {
+        padding: 1px 4px !important;
+      }
+
+      details.salts summary {
+        font-size: 9.5px !important;
+      }
+
+      .alert {
+        padding: 2px 6px !important;
+        font-size: 9px !important;
+        margin-bottom: 3px !important;
+      }
+
+      .divider {
+        margin: 4px 0 !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+
+    <!-- ── Top bar ─────────────────────────────── -->
+    <div class="top-bar">
+      <div class="branding">
+        <h1>Kainite + Epsomite → Schoenite</h1>
+        <div class="legend-bar print-hide">
+          <span class="legend-pill in-pill"><span class="pill-dot in-dot"></span> Light Yellow = User Inputs</span>
+          <span class="legend-pill out-pill"><span class="pill-dot out-dot"></span> White / Clean = Outputs &amp;
+            Derived</span>
+        </div>
+      </div>
+      <button class="print-btn" onclick="window.print()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="6 9 6 2 18 2 18 9" />
+          <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" />
+          <rect x="6" y="14" width="12" height="8" />
+        </svg>
+        Print
+      </button>
+    </div>
+
+    <!-- ── Print header (visible only when printing) ──── -->
+    <div class="print-header">
+      <h2>Kainite + Epsomite → Schoenite — Batch Calculation Sheet</h2>
+      <div class="ph-meta">
+        <span id="printDate"></span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- ── LEFT COLUMN: INPUT PARAMETERS ──────────────────────── -->
+      <section>
+        <div class="section-header in-hdr print-hide">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+              <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+            </svg>
+            <span>Input Parameters</span>
+          </div>
+          <span class="sec-badge">Editable (Yellow)</span>
+        </div>
+
+        <!-- Batch weight -->
+        <div class="card">
+          <div class="card-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M6 2 3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" />
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <path d="M16 10a4 4 0 01-8 0" />
+            </svg>
+            Batch Feeds
+            <span class="card-badge in-badge print-hide">Input</span>
+          </div>
+          <label for="bw">Total wet batch weight</label>
+          <div class="batch-row">
+            <input id="bw" type="number" inputmode="decimal" min="0" step="any" value="15">
+            <select id="un" aria-label="unit">
+              <option value="1000">tons</option>
+              <option value="1">kg</option>
+            </select>
+          </div>
+          <div class="param-row">
+            <div>
+              <label for="kclPur">KCl purity (%)</label>
+              <input id="kclPur" type="number" step="any" value="97">
+            </div>
+            <div id="ekRow">
+              <label for="ek">Epsomite / Kainite ratio</label>
+              <input id="ek" type="number" step="any" value="1.2">
+            </div>
+          </div>
+          <div style="margin-top:10px; display:flex; align-items:center; gap:8px;">
+            <input id="startupMode" type="checkbox" style="width:16px; height:16px; cursor:pointer;">
+            <label for="startupMode"
+              style="cursor:pointer; margin-bottom:0; font-weight:600; font-size:12px; color:var(--ink);">Start-up mode
+              (Zero Kainite)</label>
+          </div>
+        </div>
+
+        <!-- Lab analysis -->
+        <div class="card">
+          <div class="card-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 3H5a2 2 0 00-2 2v4" />
+              <path d="M15 3h4a2 2 0 012 2v4" />
+              <path d="M2 14h20" />
+              <path d="M5 21h14a2 2 0 002-2V9H3v10a2 2 0 002 2z" />
+            </svg>
+            Lab Analysis (Assay %)
+            <span class="card-badge in-badge print-hide">Input</span>
+          </div>
+          <table class="lab-table">
+            <thead>
+              <tr>
+                <th></th>
+                <th class="kh">Kainite</th>
+                <th class="eh">Epsomite</th>
+              </tr>
+            </thead>
+            <tbody id="labBody"></tbody>
+          </table>
+        </div>
+
+        <!-- Process parameters -->
+        <div class="card">
+          <div class="card-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3" />
+              <path
+                d="M19.07 4.93l-1.41 1.41M6.34 17.66l-1.41 1.41M2 12h2M20 12h2M17.66 17.66l1.41 1.41M4.93 4.93l1.41 1.41M12 2v2M12 20v2" />
+            </svg>
+            Process Parameters
+            <span class="card-badge in-badge print-hide">Input</span>
+          </div>
+
+          <!-- TS + derived slurry moisture -->
+          <div class="ts-row" style="margin-bottom:10px">
+            <div>
+              <label for="ts">Target batch TS (%)</label>
+              <input id="ts" type="number" step="any" value="45">
+            </div>
+            <div class="derived-display">
+              <div class="dd-label">Target moisture (= 100 − TS)</div>
+              <div class="dd-val" id="moistDisplay">50.0 %</div>
+            </div>
+          </div>
+
+          <div class="params-2" style="margin-bottom:8px">
+            <div>
+              <label for="sol">KCl per 100 g water</label>
+              <input id="sol" type="number" step="any" value="37">
+            </div>
+            <div>
+              <label for="temp">Reaction Temperature</label>
+              <input id="temp" type="text" value="25 – 28 °C" readonly style="font-weight:600; color:var(--ink);">
+            </div>
+          </div>
+          <div class="params-2" style="margin-bottom:8px">
+            <div>
+              <label for="ef">Rxn efficiency (%)</label>
+              <input id="ef" type="number" step="any" value="93">
+            </div>
+            <div>
+              <label for="cv">Conversion efficiency (%)</label>
+              <input id="cv" type="number" step="any" value="72">
+            </div>
+          </div>
+          <input id="R" type="hidden" value="1.456">
+        </div>
+
+      </section>
+
+      <!-- ── RIGHT COLUMN: OUTPUTS ─────────────────────── -->
+      <section>
+        <div class="section-header out-hdr print-hide">
+          <div style="display:flex;align-items:center;gap:6px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+            </svg>
+            <span>Batch Calculation Output</span>
+          </div>
+          <span class="sec-badge out">Results Sheet</span>
+        </div>
+        <div id="out"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    /* ═══════════════════════════════════════════════════════════
+       Lab analysis rows
+       [key, label, kainite-default, epsomite-default]
+    ═══════════════════════════════════════════════════════════ */
+    const ROWS = [
+      ['mgso4', 'MgSO₄', 20.6, 40.9],
+      ['mgcl2', 'MgCl₂', 0, 0],
+      ['kcl', 'KCl', 30.7, 5.31],
+      ['nacl', 'NaCl', 5.1, 7.2],
+      ['k2so4', 'K₂SO₄', 29.6, 0],
+      ['other', 'Others (unaccounted)', 0, 1],
+      ['moist', 'Moisture', 14, 45.59],
+    ];
+
+    const $ = id => document.getElementById(id);
+
+    /* Build lab table */
+    $('labBody').innerHTML = ROWS.map(r =>
+      `<tr>
+    <td>${r[1]}</td>
+    <td><input data-k="kain.${r[0]}" type="number" step="any" value="${r[2]}"></td>
+    <td><input data-k="eps.${r[0]}"  type="number" step="any" value="${r[3]}"></td>
+  </tr>`
+    ).join('') +
+      `<tr class="ro-total">
+  <td>Total</td>
+  <td id="kTotal"></td>
+  <td id="eTotal"></td>
+</tr>`;
+
+    /* ═══════════════════════════════════════════════════════════
+       SOLVER — Ratio-input approach
+       
+       Inputs:
+         e_ratio = Epsomite / Kainite ratio (user input, default 1.2)
+         R       = MgSO₄ / KCl target ratio (1.45)
+         Batch   = 15 tons
+         Target moisture = 55% (TS = 45%)
+       
+       All feeds (Kainite & Epsomite) → WET basis: salt_kg = feed_kg × pct/100
+       
+       KCl shortfall  = MgSO₄_total / R − KCl_from_feeds
+       Water A        = KCl × 100 / solubility
+       Total water W  = (tm × S − feed_moisture) / (1 − tm)
+       Water B        = W − A
+       
+       Negative KCl: raise epsomite ratio until KCl shortfall = 0
+    ═══════════════════════════════════════════════════════════ */
+    function solve(p) {
+      const { kain: K, eps: E, R, e_ratio, slurryTS, sol, effic, conv, batchKg, kclPur, startupMode } = p;
+      const warn = [];
+
+      // Per-unit wet feeds — both Kainite and Epsomite on WET basis
+      const kMg = K.mgso4 / 100;
+      const kKcl = K.kcl / 100;
+
+      // Epsomite — wet basis
+      const eMg = E.mgso4 / 100;
+      const eKcl = E.kcl / 100;
+
+      // Target moisture fraction of the WHOLE batch (target TS input)
+      const tm = 1 - slurryTS / 100;
+      if (tm <= 0 || tm >= 1) return { error: 'Target TS must be between 1% and 99%.' };
+      const m1 = E.moist / 100;   // epsomite moisture fraction
+      const m2 = K.moist / 100;   // kainite moisture fraction
+
+      if (startupMode) {
+        // ── Start-up Mode: Zero Kainite ──────────────────────────
+        const kain = 0;
+        const dryKain = 0;
+        const moistK = 0;
+
+        // Per 1 kg of wet Epsomite:
+        const reqKcl_pe = eMg / R;
+        const shortfall_pe = Math.max(0, reqKcl_pe - eKcl);
+        const A_pe = (sol > 0) ? shortfall_pe * 100 / sol : 0;
+        const S_pe = 1 + shortfall_pe;
+        const W_pe = (tm * S_pe - m1) / (1 - tm);
+        let B_pe = W_pe - A_pe;
+        if (B_pe < 0) {
+          B_pe = 0;
+          warn.push('Water for the KCl solution (A) already meets or exceeds the water needed for target moisture (55%), so no extra water (B) is added.');
+        }
+
+        const totalPe = 1 + shortfall_pe + A_pe + B_pe;
+        if (totalPe <= 0) return { error: 'Solver error: start-up total mass calculation is invalid.' };
+
+        const eps = batchKg / totalPe;
+        const extKcl = shortfall_pe * eps;
+        const waterA = A_pe * eps;
+        const waterB = B_pe * eps;
+        const totalAdded = waterA + waterB;
+
+        const moistE = eps * E.moist / 100;
+        const totalWater = moistE + waterA + waterB;
+        const totalSolids = batchKg - totalWater;
+        const finalMoist = totalWater / batchKg * 100;
+        const finalTS = totalSolids / batchKg * 100;
+
+        const mgTotal = eps * E.mgso4 / 100;
+        const kclFeeds = eps * E.kcl / 100;
+        const reqKcl = mgTotal / R;
+        const actRatio = (kclFeeds + extKcl) > 1e-9 ? mgTotal / (kclFeeds + extKcl) : 0;
+        const schoenite = (403 / 493) * mgTotal * 2.05 * (conv / 100);
+        const slurryConc = 0;
+
+        K.other = K.other || 0;
+        E.other = E.other || 0;
+
+        const saltKeys = ['mgso4', 'mgcl2', 'kcl', 'nacl', 'k2so4', 'other'];
+        const saltNames = { mgso4: 'MgSO₄', mgcl2: 'MgCl₂', kcl: 'KCl', nacl: 'NaCl', k2so4: 'K₂SO₄', other: 'Others (unaccounted)' };
+        const salts = saltKeys.map(sk => {
+          const fromK = 0;
+          const fromE = eps * (E[sk] || 0) / 100;
+          return { sk, name: saltNames[sk], fromK, fromE, total: fromK + fromE };
+        });
+        salts.push({ sk: 'moist', name: 'Moisture', fromK: 0, fromE: moistE, total: moistE });
+
+        return {
+          kain, eps, dryKain, extKcl, waterA, waterB, slurryWater: 0, reactorWater: waterB, kainSlurryTotal: 0, totalAdded, epsRatio: 0,
+          moistK, moistE, totalWater, totalSolids, finalMoist, finalTS,
+          mgTotal, kclFeeds, reqKcl, actRatio, schoenite, slurryConc,
+          salts, warn, K, E, batchKg, ratioAdjusted: false, kclPur, isStartup: true
+        };
+      }
+
+      // ── Use epsomite:kainite ratio from input ────────────────
+      let e = e_ratio;
+      let ratioAdjusted = false;
+
+      // ── Per-unit chemistry ───────────────────────────────────
+      let mg_pk = kMg + e * eMg;
+      let kclFeed_pk = kKcl + e * eKcl;
+      let reqKcl_pk = mg_pk / R;
+      let shortfall_pk = reqKcl_pk - kclFeed_pk;
+
+      // ── Negative KCl: raise epsomite ratio until shortfall = 0 ──
+      if (shortfall_pk < 0) {
+        // Need more epsomite so that MgSO₄_total / R = KCl_from_feeds
+        // (kMg + e*eMg)/R = kKcl + e*eKcl  →  e = (kKcl - kMg/R) / (eMg/R - eKcl)
+        const num = kKcl - kMg / R;
+        const den = eMg / R - eKcl;
+        if (den > 1e-12 && num / den > 0) {
+          e = num / den;
+          ratioAdjusted = true;
+          warn.push(`Negative KCl shortfall at the input ratio ${e_ratio.toFixed(3)}. Epsomite/Kainite ratio raised to ${e.toFixed(4)} to make external KCl = 0.`);
+        } else {
+          // Cannot resolve — clamp shortfall to 0
+          shortfall_pk = 0;
+          warn.push('KCl from feeds already exceeds requirement. No external KCl needed.');
+        }
+        // Recompute with new ratio
+        mg_pk = kMg + e * eMg;
+        kclFeed_pk = kKcl + e * eKcl;
+        reqKcl_pk = mg_pk / R;
+        shortfall_pk = Math.max(0, reqKcl_pk - kclFeed_pk);
+      }
+
+      // ── Water additions ──────────────────────────────────────
+      // Water A: dissolve external KCl  →  KCl × 100 / solubility
+      const A_pk = (sol > 0) ? shortfall_pk * 100 / sol : 0;
+
+      // Total water W to reach target moisture:
+      // (W + m1*e + m2*1) / (W + e + 1 + KCl) = tm   →   solve W
+      const S_pk = 1 + e + shortfall_pk;
+      const W_pk = (tm * S_pk - m1 * e - m2) / (1 - tm);
+      // B = W - A
+      let B_pk = W_pk - A_pk;
+      if (B_pk < 0) {
+        B_pk = 0;
+        warn.push('Water for the KCl solution (A) already exceeds the water needed for the target moisture, so no extra water (B) is added and the final moisture will be above the target.');
+      }
+
+      // ── Batch constraint: Kainite + Epsomite + KCl + WaterA + WaterB = batchKg
+      const totalPk = 1 + e + shortfall_pk + A_pk + B_pk;
+      if (totalPk <= 0) return { error: 'Solver error: batch total per unit kainite is zero or negative.' };
+
+      const kain = batchKg / totalPk;
+
+      // ── Scale ────────────────────────────────────────────────
+      const eps = e * kain;
+      const extKcl = shortfall_pk * kain;
+      const waterA = A_pk * kain;
+      const waterB = B_pk * kain;
+      const totalAdded = waterA + waterB;
+      const dryKain = kain * (1 - K.moist / 100);
+
+      // ── Mass balance ─────────────────────────────────────────
+      const moistK = kain * K.moist / 100;   // kainite moisture (wet basis)
+      const moistE = eps * E.moist / 100;   // epsomite moisture (wet basis)
+      const totalWater = moistK + moistE + waterA + waterB;
+      const totalSolids = batchKg - totalWater;
+      const finalMoist = totalWater / batchKg * 100;
+      const finalTS = totalSolids / batchKg * 100;
+
+      // ── Chemistry (both feeds on wet basis) ───────────────────
+      const mgTotal = kain * K.mgso4 / 100 + eps * E.mgso4 / 100;
+      const kclFeeds = kain * K.kcl / 100 + eps * E.kcl / 100;
+      const reqKcl = mgTotal / R;
+      const actRatio = (kclFeeds + extKcl) > 1e-9 ? mgTotal / (kclFeeds + extKcl) : 0;
+
+      // ── Schoenite (Excel formula) ─────────────────────────────
+      const schoenite = (403 / 493) * mgTotal * 2.05 * (conv / 100);
+
+      // ── Slurry concentration (solids in kainite / slurry mass)
+      const kainSlurryTotal = kain > 0 ? (kain * (100 - K.moist)) / 50 : 0;
+      const slurryWater = kain > 0 ? kainSlurryTotal - kain : 0;
+      const slurryConc = (kain + slurryWater) > 0 ? 100 * dryKain / (kain + slurryWater) : 0;
+      const reactorWater = Math.max(0, waterB - slurryWater);
+
+      // ── Salt breakdown (all feeds on wet basis) ───────────────
+      K.other = K.other || 0;
+      E.other = E.other || 0;
+
+      const saltKeys = ['mgso4', 'mgcl2', 'kcl', 'nacl', 'k2so4', 'other'];
+      const saltNames = { mgso4: 'MgSO₄', mgcl2: 'MgCl₂', kcl: 'KCl', nacl: 'NaCl', k2so4: 'K₂SO₄', other: 'Others (unaccounted)' };
+      const salts = saltKeys.map(sk => {
+        const fromK = kain * (K[sk] || 0) / 100;   // wet basis
+        const fromE = eps * (E[sk] || 0) / 100;   // wet basis
+        return { sk, name: saltNames[sk], fromK, fromE, total: fromK + fromE };
+      });
+      // Moisture (wet basis for both):
+      salts.push({ sk: 'moist', name: 'Moisture', fromK: moistK, fromE: moistE, total: moistK + moistE });
+
+      return {
+        kain, eps, dryKain, extKcl, waterA, waterB, slurryWater, reactorWater, totalAdded, epsRatio: e,
+        moistK, moistE, totalWater, totalSolids, finalMoist, finalTS,
+        mgTotal, kclFeeds, reqKcl, actRatio, schoenite, slurryConc,
+        kainSlurryTotal,
+        salts, warn, K, E, batchKg, ratioAdjusted, kclPur
+      };
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Formatting helpers
+    ═══════════════════════════════════════════════════════════ */
+    const fmtN = (v, dp = 1) => isFinite(v) ? v.toLocaleString('en-IN', { maximumFractionDigits: dp }) : '–';
+    const fmtT = (v, dp = 3) => isFinite(v) ? (v / 1000).toLocaleString('en-IN', { maximumFractionDigits: dp }) : '–';
+    const mass = v => `${fmtN(v)} kg <span class="u">(${fmtT(v)} t)</span>`;
+    const pct = (v, dp = 2) => isFinite(v) ? v.toFixed(dp) + '%' : '–';
+    const pill = (ok, lbl) => `<span class="pill ${ok ? 'ok' : 'bad'}">${lbl}</span>`;
+
+    function gauge(value, minV, maxV, okMin, okMax) {
+      const pf = v => Math.min(100, Math.max(0, (v - minV) / (maxV - minV) * 100));
+      const vp = pf(value);
+      const inRange = value >= okMin && value <= okMax;
+      const col = inRange ? 'var(--ok)' : 'var(--bad)';
+      const bL = pf(okMin), bW = pf(okMax) - bL;
+      return `
+    <div class="gauge-wrap">
+      <div class="gauge-track" style="background:linear-gradient(to right,
+        var(--surface2) ${bL}%,
+        color-mix(in srgb,${col} 18%,var(--surface2)) ${bL}%,
+        color-mix(in srgb,${col} 18%,var(--surface2)) ${bL + bW}%,
+        var(--surface2) ${bL + bW}%)">
+        <div class="gauge-fill" style="width:${vp}%;background:${col}"></div>
+      </div>
+      <div class="gauge-labels">
+        <span>${minV}%</span>
+        <span style="color:${col};font-weight:600">${value.toFixed(1)}%</span>
+        <span>${maxV}%</span>
+      </div>
+    </div>`;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Main render function
+    ═══════════════════════════════════════════════════════════ */
+    function run() {
+      // Read inputs
+      const g = id => parseFloat($(id).value) || 0;
+      const getComp = prefix => {
+        const o = {};
+        ROWS.forEach(r => {
+          o[r[0]] = parseFloat(document.querySelector(`[data-k="${prefix}.${r[0]}"]`).value) || 0;
+        });
+        return o;
+      };
+
+      const kain = getComp('kain');
+      const eps = getComp('eps');
+
+      // Update totals in lab table
+      const sumK = ROWS.reduce((a, r) => a + kain[r[0]], 0);
+      const sumE = ROWS.reduce((a, r) => a + eps[r[0]], 0);
+      $('kTotal').textContent = fmtN(sumK);
+      $('eTotal').textContent = fmtN(sumE);
+
+      // Update moisture display
+      const tsVal = parseFloat($('ts').value);
+      $('moistDisplay').textContent = isFinite(tsVal) ? (100 - tsVal).toFixed(1) + ' %' : '–';
+
+      const kg = g('bw') * parseFloat($('un').value);
+      const o = $('out');
+
+      if (!(kg > 0) || !(g('R') > 0) || !(g('ts') > 0)) {
+        o.innerHTML = `<div class="card"><div class="alert alert-err"><span class="alert-icon">⚠</span>Enter a batch weight and target TS above zero.</div></div>`;
+        return;
+      }
+
+      const isStartup = $('startupMode') && $('startupMode').checked;
+      if ($('ekRow')) {
+        $('ekRow').style.opacity = isStartup ? '0.45' : '1';
+        $('ek').disabled = isStartup;
+      }
+
+      const r = solve({
+        kain, eps,
+        R: g('R'),
+        e_ratio: g('ek'),
+        startupMode: isStartup,
+        slurryTS: g('ts'),
+        sol: g('sol'),
+        effic: g('ef'),
+        conv: g('cv'),
+        kclPur: g('kclPur'),
+        batchKg: kg
+      });
+
+      if (r.error) {
+        o.innerHTML = `<div class="card"><div class="alert alert-err"><span class="alert-icon">✕</span>${r.error}</div></div>`;
+        return;
+      }
+
+      const E = 1e-6;
+      const moistOk = r.finalMoist >= 50 - E && r.finalMoist <= 55 + E;
+      const tsOk = r.finalTS >= 45 - E && r.finalTS <= 50 + E;
+
+      const addW = r.waterA + r.waterB;
+      const parts = [
+        ...(r.kain > 0 ? [{ label: 'Kainite', val: r.kain, col: 'var(--k)' }] : []),
+        { label: 'Epsomite', val: r.eps, col: 'var(--e)' },
+        { label: 'KCl', val: r.extKcl, col: 'var(--c)' },
+        { label: 'Water', val: addW, col: 'var(--w)' },
+      ];
+
+      o.innerHTML = `
+<div class="card">
+  <div class="card-title">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+    </svg>
+    Output — ${fmtN(kg)} kg &nbsp;(${fmtT(kg, 1)} t) batch${r.isStartup ? ' &nbsp;<span style="color:var(--accent);font-size:12px;font-weight:600">[Start-up Mode: Zero Kainite]</span>' : ''}
+    <span class="card-badge out-badge print-hide">Output</span>
+  </div>
+
+  ${r.warn.map(w => `<div class="alert alert-warn"><span class="alert-icon">⚠</span>${w}</div>`).join('')}
+
+  <table class="out-table" style="margin-bottom:12px"><tbody>
+    <tr class="sh" style="padding-top:0"><td colspan="2" style="padding-top:0">MgSO₄ : KCl Ratio</td></tr>
+    <tr class="hl"><td>Ratio of MgSO₄ : KCl</td><td>${g('R').toFixed(3)} : 1</td></tr>
+  </tbody></table>
+
+  <!-- Salts breakdown (above first output) -->
+  <details class="salts" open style="margin-top:0;margin-bottom:14px">
+    <summary>Salts in batch by source (kg)</summary>
+    <table class="salt-tbl">
+      <thead>
+        <tr><th>Salt</th><th>From Kainite (wet basis)</th><th>From Epsomite (wet basis)</th><th>Total</th></tr>
+      </thead>
+      <tbody>
+        ${r.salts.map(s => `
+          <tr>
+            <td>${s.name}</td>
+            <td>${fmtN(s.fromK)}</td>
+            <td>${fmtN(s.fromE)}</td>
+            <td><strong>${fmtN(s.total)}</strong></td>
+          </tr>`).join('')}
+      </tbody>
+    </table>
+  </details>
+
+  <div class="divider"></div>
+
+  <!-- Masses to charge -->
+  <table class="out-table"><tbody>
+    <tr class="sh"><td colspan="2">Masses to Charge</td></tr>
+    <tr class="hl"><td>Epsomite mass&nbsp;<span class="u">(from ratio)</span></td><td>${mass(r.eps)}</td></tr>
+    <tr><td>Kainite mass</td><td>${mass(r.kain)}</td></tr>
+    <tr><td>Kainite — dry basis</td><td>${mass(r.dryKain)}</td></tr>
+    <tr><td>KCl from outside to be added (${r.kclPur}% purity)</td><td>${mass(r.extKcl)}</td></tr>
+    <tr><td>Water for KCl solution (A)</td><td>${mass(r.waterA)}</td></tr>
+    <tr><td>Excess water required to make conc. in reactor ${g('ts')}%TS (w/w)</td><td>${mass(r.reactorWater)}</td></tr>
+
+    <tr class="sh"><td colspan="2">Kainite Slurry Preparation</td></tr>
+    <tr><td>Excess water required to make Kainite slurry 50%TS (w/w)</td><td>${mass(r.slurryWater)}</td></tr>
+    <tr class="hl"><td>Total mass of kainite slurry</td><td>${mass(r.kainSlurryTotal)}</td></tr>
+
+    <tr class="sh"><td colspan="2">Mass Balance</td></tr>
+    <tr><td>Total solids in batch</td><td>${mass(r.totalSolids)}</td></tr>
+    <tr><td>Total water in batch</td><td>${mass(r.totalWater)}</td></tr>
+    <tr><td>&nbsp;&nbsp;— Moisture from kainite</td><td>${mass(r.moistK)}</td></tr>
+    <tr><td>&nbsp;&nbsp;— Moisture from epsomite</td><td>${mass(r.moistE)}</td></tr>
+    <tr><td>&nbsp;&nbsp;— Water for KCl solution (A)</td><td>${mass(r.waterA)}</td></tr>
+    <tr><td>&nbsp;&nbsp;— Excess water required to make Kainite slurry 50%TS (w/w)</td><td>${mass(r.slurryWater)}</td></tr>
+    <tr><td>&nbsp;&nbsp;— Excess water required to make conc. in reactor ${g('ts')}%TS (w/w)</td><td>${mass(r.reactorWater)}</td></tr>
+    <tr><td>Final moisture %</td><td>${pct(r.finalMoist)}</td></tr>
+    <tr><td>Final TS %</td><td>${pct(r.finalTS)}</td></tr>
+
+    <tr class="sh"><td colspan="2">KCl Accounting</td></tr>
+    <tr><td>Total MgSO₄ in batch</td><td>${mass(r.mgTotal)}</td></tr>
+    <tr><td>Total KCl required (MgSO₄ ÷ R)</td><td>${mass(r.reqKcl)}</td></tr>
+    <tr><td>KCl available from feeds</td><td>${mass(r.kclFeeds)}</td></tr>
+    <tr class="hl"><td>Net KCl required per batch from outside</td><td>${mass(r.extKcl)}</td></tr>
+
+    <tr class="hl"><td>Schoenite formed (estimated)</td><td>${mass(r.schoenite)}</td></tr>
+  </tbody></table>
+
+  <!-- Visual checks (screen only, hidden on print) -->
+  <div class="print-hide">
+    <div class="divider"></div>
+
+    <!-- Composition bar -->
+    <div class="comp-bar" role="img" aria-label="Batch composition">
+      ${parts.map(p => `<div style="flex:${p.val};background:${p.col}" title="${p.label}: ${fmtN(p.val)} kg"></div>`).join('')}
+    </div>
+    <div class="legend">
+      ${parts.map(p => `<div class="legend-item"><span class="swatch" style="background:${p.col}"></span>${p.label}&nbsp;<strong>${(p.val / kg * 100).toFixed(1)}%</strong></div>`).join('')}
+    </div>
+
+    <!-- KPI chips -->
+    <div class="kpis">
+      <div class="kpi">
+        <div class="kpi-val">${r.actRatio.toFixed(3)} : 1</div>
+        <div class="kpi-label">MgSO₄ : KCl</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-val">${r.isStartup ? '0 (Start-up)' : r.epsRatio.toFixed(3)}${r.ratioAdjusted ? ' <span style="color:var(--warn);font-size:12px">↑ auto</span>' : ''}</div>
+        <div class="kpi-label">Epsomite : Kainite${r.isStartup ? ' (Zero Kainite)' : (r.ratioAdjusted ? ' (raised to zero KCl)' : ' (input)')}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-val">${r.slurryConc.toFixed(1)}%</div>
+        <div class="kpi-label">Kainite slurry TS (result)</div>
+      </div>
+    </div>
+
+    <!-- Quality checks -->
+    <table class="out-table qc-table"><tbody>
+      <tr class="sh"><td colspan="2">Quality Checks</td></tr>
+      <tr>
+        <td>Final moisture &nbsp;${pill(moistOk, moistOk ? 'Within 50–55 %' : 'Out of range')}</td>
+        <td>${gauge(r.finalMoist, 40, 65, 50, 55)}</td>
+      </tr>
+      <tr>
+        <td>Final TS &nbsp;${pill(tsOk, tsOk ? 'Within 45–50 %' : 'Out of range')}</td>
+        <td>${gauge(r.finalTS, 35, 60, 45, 50)}</td>
+      </tr>
+    </tbody></table>
+  </div>
+</div>`;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Persist lab analysis & Enter-key navigation
+    ═══════════════════════════════════════════════════════════ */
+    const LAB_STORAGE_KEY = 'kainite_epsomite_lab_v5';
+    let lastKainValues = {};
+
+    function cacheNormalKainValues() {
+      document.querySelectorAll('[data-k^="kain."]').forEach(el => {
+        const k = el.getAttribute('data-k');
+        if (parseFloat(el.value) > 0) {
+          lastKainValues[k] = el.value;
+        }
+      });
+      if (Object.keys(lastKainValues).length > 0) {
+        try {
+          localStorage.setItem('kainite_backup_values', JSON.stringify(lastKainValues));
+        } catch (e) { }
+      }
+    }
+
+    function updateStartupKainiteUI(isStartup) {
+      const kainInputs = document.querySelectorAll('[data-k^="kain."]');
+      const kh = document.querySelector('.kh');
+      const kt = $('kTotal');
+      if (kh) kh.style.opacity = isStartup ? '0.45' : '1';
+      if (kt) kt.style.opacity = isStartup ? '0.45' : '1';
+
+      if (isStartup) {
+        cacheNormalKainValues();
+        kainInputs.forEach(el => {
+          el.value = 0;
+          el.disabled = true;
+          el.style.opacity = '0.45';
+        });
+      } else {
+        if (!lastKainValues || Object.keys(lastKainValues).length === 0) {
+          try {
+            const raw = localStorage.getItem('kainite_backup_values');
+            if (raw) lastKainValues = JSON.parse(raw);
+          } catch (e) { }
+        }
+        kainInputs.forEach(el => {
+          const k = el.getAttribute('data-k');
+          const shortKey = k.replace('kain.', '');
+          const rowDef = ROWS.find(r => r[0] === shortKey);
+          const defaultVal = rowDef ? rowDef[2] : 0;
+          el.value = (lastKainValues && lastKainValues[k] !== undefined && lastKainValues[k] !== '')
+            ? lastKainValues[k]
+            : defaultVal;
+          el.disabled = false;
+          el.style.opacity = '1';
+        });
+      }
+    }
+
+    function loadSavedLab() {
+      try {
+        const raw = localStorage.getItem(LAB_STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        document.querySelectorAll('[data-k]').forEach(el => {
+          const k = el.getAttribute('data-k');
+          if (saved[k] !== undefined && saved[k] !== '') el.value = saved[k];
+        });
+      } catch (e) { }
+    }
+
+    function saveLab() {
+      try {
+        const isStartup = $('startupMode') && $('startupMode').checked;
+        const data = {};
+        document.querySelectorAll('[data-k]').forEach(el => {
+          const k = el.getAttribute('data-k');
+          if (isStartup && k.startsWith('kain.')) {
+            if (lastKainValues && lastKainValues[k] !== undefined) {
+              data[k] = lastKainValues[k];
+            }
+          } else {
+            data[k] = el.value;
+          }
+        });
+        localStorage.setItem(LAB_STORAGE_KEY, JSON.stringify(data));
+      } catch (e) { }
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return;
+      const target = e.target;
+      if (!target || !target.matches('input, select')) return;
+      e.preventDefault();
+      const fields = Array.from(document.querySelectorAll('section:first-child input:not(:disabled), section:first-child select:not(:disabled)'));
+      const idx = fields.indexOf(target);
+      if (idx >= 0 && idx < fields.length - 1) {
+        const next = fields[idx + 1];
+        next.focus();
+        if (next.select) next.select();
+      }
+    });
+
+    /* ═══════════════════════════════════════════════════════════
+       Boot
+    ═══════════════════════════════════════════════════════════ */
+    /* MgSO4 : KCl ratio — calculated from the formula, but the user can overwrite it */
+    let rManual = false;
+    const calcR = () => {
+      const eff = (parseFloat($('ef').value) || 0) / 100, pur = (parseFloat($('kclPur').value) || 0) / 100;
+      return 493 * eff * pur / (149 * 2.05);
+    };
+    function syncR() {
+      const c = calcR();
+      if (c > 0) {
+        const val = c.toFixed(3);
+        if ($('R')) $('R').value = val;
+        if ($('rDisplay')) $('rDisplay').textContent = val;
+      }
+    }
+    ['ef', 'kclPur'].forEach(id => $(id).addEventListener('input', syncR));
+    syncR();
+
+    loadSavedLab();
+    cacheNormalKainValues();
+    if ($('startupMode') && $('startupMode').checked) {
+      updateStartupKainiteUI(true);
+    }
+
+    $('startupMode').addEventListener('change', () => {
+      const isStartup = $('startupMode').checked;
+      updateStartupKainiteUI(isStartup);
+      run();
+    });
+
+    document.addEventListener('input', e => {
+      if (e && e.target) {
+        const dk = e.target.getAttribute('data-k');
+        if (dk) {
+          const [prefix, key] = dk.split('.');
+          const isStartup = $('startupMode') && $('startupMode').checked;
+          if (isStartup && prefix === 'kain') return;
+          // Auto-calculate moisture when any salt is modified: Moisture = 100 - sum(salts)
+          // When moisture itself is edited, do not override it (allows manual user changes)
+          if (key && key !== 'moist') {
+            const saltKeys = ['mgso4', 'mgcl2', 'kcl', 'nacl', 'k2so4', 'other'];
+            let saltSum = 0;
+            saltKeys.forEach(sk => {
+              const el = document.querySelector(`[data-k="${prefix}.${sk}"]`);
+              if (el) saltSum += parseFloat(el.value) || 0;
+            });
+            const moistEl = document.querySelector(`[data-k="${prefix}.moist"]`);
+            if (moistEl) {
+              moistEl.value = Math.max(0, +(100 - saltSum).toFixed(2));
+            }
+          }
+        }
+      }
+      saveLab();
+      run();
+    });
+
+    document.addEventListener('change', () => { run(); });
+    run();
+
+    /* ═══════════════════════════════════════════════════════════
+       Print — populate header with date before printing
+    ═══════════════════════════════════════════════════════════ */
+    window.addEventListener('beforeprint', () => {
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('en-IN', {
+        day: '2-digit', month: 'short', year: 'numeric'
+      }) + '  ' + now.toLocaleTimeString('en-IN', {
+        hour: '2-digit', minute: '2-digit'
+      });
+      const pd = document.getElementById('printDate');
+      if (pd) pd.textContent = 'Printed: ' + dateStr;
+    });
+  </script>
+</body>
+
+</html>
